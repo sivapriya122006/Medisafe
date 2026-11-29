@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ t('dashboard') }}{% endblock %}
+{% block content %}
+
+<div class="stats-grid">
+  <div class="stat-card" style="border-left-color:var(--blue)">
+    <div class="stat-value">{{ total }}</div>
+    <div class="stat-label">{{ t('total_meds') }}</div>
+  </div>
+  <div class="stat-card" style="border-left-color:var(--green)">
+    <div class="stat-value">{{ taken }}</div>
+    <div class="stat-label">{{ t('taken_today') }}</div>
+  </div>
+  <div class="stat-card" style="border-left-color:var(--red)">
+    <div class="stat-value">{{ missed }}</div>
+    <div class="stat-label">{{ t('missed_today') }}</div>
+  </div>
+  <div class="stat-card" style="border-left-color:var(--purple)">
+    <div class="stat-value">{{ total - taken - missed }}</div>
+    <div class="stat-label">{{ t('reminder_set') }}</div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:1.5rem">
+
+  <!-- Today's Medicines -->
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+      <div class="card-title" style="margin:0">{{ t('todays_meds') }}</div>
+      <a href="/medicines" class="btn btn-primary" style="padding:6px 14px;font-size:12px">+ {{ t('add_medicine') }}</a>
+    </div>
+    {% if medicines %}
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('name') }}</th>
+          <th>{{ t('dosage') }}</th>
+          <th>Time</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for med in medicines %}
+        <tr id="med-row-{{ med.id }}">
+          <td style="color:var(--white);font-weight:500">{{ med.name }}</td>
+          <td>{{ med.dosage }}</td>
+          <td>
+            <span class="badge badge-{{ med.time_slot }}">
+              {% if med.time_slot == 'morning' %}🌅 {{ t('time_morning') }}
+              {% elif med.time_slot == 'afternoon' %}☀️ {{ t('time_afternoon') }}
+              {% else %}🌙 {{ t('time_night') }}{% endif %}
+            </span>
+          </td>
+          <td id="status-{{ med.id }}">
+            {% if log_map.get(med.id) == 'taken' %}
+              <span class="badge badge-safe">✓ {{ t('taken') }}</span>
+            {% elif log_map.get(med.id) == 'missed' %}
+              <span class="badge badge-dangerous">✕ {{ t('missed') }}</span>
+            {% else %}
+              <span class="badge" style="background:rgba(100,116,139,.15);color:var(--light);border:1px solid var(--border)">⏳ Pending</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if log_map.get(med.id) != 'taken' %}
+            <button class="btn btn-primary" style="padding:4px 12px;font-size:11px" onclick="markMed({{ med.id }},'taken')">✓ Taken</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <div style="text-align:center;padding:2rem;color:var(--muted)">
+      <div style="font-size:32px;margin-bottom:.5rem">💊</div>
+      <p>No medicines added yet.</p>
+      <a href="/medicines" class="btn btn-primary" style="margin-top:1rem;display:inline-flex">Add Medicine</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Recent Interactions -->
+  <div class="card">
+    <div class="card-title">Recent Interaction Checks</div>
+    {% if recent_interactions %}
+      {% for log in recent_interactions %}
+      <div style="padding:.75rem 0;border-bottom:1px solid var(--border)">
+        <div style="font-size:12px;color:var(--white);margin-bottom:4px">
+          {{ log.med1_name }} + {{ log.med2_name }}
+        </div>
+        <span class="badge badge-{{ log.result }}">
+          {% if log.result == 'safe' %}✓{% elif log.result == 'mild' %}⚠{% else %}✕{% endif %}
+          {{ t(log.result) if log.result else log.result }}
+        </span>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">{{ log.checked_at[:16] }}</div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div style="text-align:center;padding:1.5rem;color:var(--muted);font-size:13px">
+        No checks yet.<br>
+        <a href="/checker" style="color:var(--green)">Check interactions →</a>
+      </div>
+    {% endif %}
+    <a href="/checker" class="btn btn-ghost" style="width:100%;margin-top:1rem;justify-content:center;font-size:12px">🧠 Open Checker</a>
+  </div>
+
+</div>
+
+<!-- Reminder Banner -->
+<div id="reminder-banner" style="display:none;margin-top:1.5rem" class="card" style="border-left:3px solid var(--amber)">
+  <div style="display:flex;align-items:center;gap:10px">
+    <span style="font-size:20px">🔔</span>
+    <div>
+      <div style="font-weight:600;font-size:14px">Medicine Reminder</div>
+      <div id="reminder-text" style="font-size:13px;color:var(--light)"></div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+async function markMed(id, status) {
+  const r = await api('/api/medicines/log', {medicine_id: id, status});
+  if(r.success) {
+    const statusEl = document.getElementById('status-' + id);
+    if(status === 'taken') {
+      statusEl.innerHTML = '<span class="badge badge-safe">✓ Taken</span>';
+      showToast('Medicine marked as taken!');
+    }
+    setTimeout(() => location.reload(), 1000);
+  }
+}
+
+// Check reminders
+async function checkReminders() {
+  const r = await fetch('/api/reminders');
+  const meds = await r.json();
+  if(meds.length > 0) {
+    const names = meds.map(m => m.name).join(', ');
+    document.getElementById('reminder-text').textContent = `Pending: ${names}`;
+    document.getElementById('reminder-banner').style.display = 'block';
+    if('Notification' in window && Notification.permission === 'granted') {
+      new Notification('MediSafe Reminder', {body: `Time to take: ${names}`});
+    }
+  }
+}
+
+if('Notification' in window) Notification.requestPermission();
+checkReminders();
+setInterval(checkReminders, 60000);
+</script>
+{% endblock %}
