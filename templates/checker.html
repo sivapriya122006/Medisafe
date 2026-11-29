@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}{{ t('checker') }}{% endblock %}
+{% block content %}
+
+<div style="margin-bottom:1.5rem">
+  <h2 style="font-size:18px;font-weight:600">🧠 {{ t('interaction_title') }}</h2>
+  <p style="font-size:13px;color:var(--muted);margin-top:2px">Powered by Fuzzy Logic — 3-step Fuzzy Inference System</p>
+</div>
+
+<div style="display:grid;grid-template-columns:1.2fr 1fr;gap:1.5rem">
+
+  <!-- Checker Card -->
+  <div>
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-title">Select Two Medicines to Check</div>
+
+      <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:1rem;margin-bottom:1.5rem">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Medicine 1</label>
+          <select class="form-select" id="med1">
+            <option value="">— Select —</option>
+            {% for med in medicines %}
+            <option value="{{ med.id }}" data-score="{{ med.severity_score }}">{{ med.name }} ({{ med.dosage }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="padding-bottom:2px;font-size:20px;color:var(--muted)">+</div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Medicine 2</label>
+          <select class="form-select" id="med2">
+            <option value="">— Select —</option>
+            {% for med in medicines %}
+            <option value="{{ med.id }}" data-score="{{ med.severity_score }}">{{ med.name }} ({{ med.dosage }})</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <!-- FIS Steps Visualizer -->
+      <div style="background:var(--bg);border-radius:8px;padding:1rem;margin-bottom:1rem;display:none" id="fis-viz">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:.75rem;letter-spacing:.5px">FUZZY INFERENCE SYSTEM — 3 STEPS</div>
+        <div style="display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:.5rem">
+          <div style="text-align:center;padding:.75rem .5rem;background:var(--card);border-radius:8px;border:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--blue);font-weight:600;margin-bottom:4px">STEP 1</div>
+            <div style="font-size:12px;font-weight:600">Fuzzification</div>
+            <div id="fis-step1" style="font-size:11px;color:var(--muted);margin-top:4px">—</div>
+          </div>
+          <div style="color:var(--muted)">→</div>
+          <div style="text-align:center;padding:.75rem .5rem;background:var(--card);border-radius:8px;border:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--green);font-weight:600;margin-bottom:4px">STEP 2</div>
+            <div style="font-size:12px;font-weight:600">Fuzzy Rules</div>
+            <div id="fis-step2" style="font-size:11px;color:var(--muted);margin-top:4px">—</div>
+          </div>
+          <div style="color:var(--muted)">→</div>
+          <div style="text-align:center;padding:.75rem .5rem;background:var(--card);border-radius:8px;border:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--purple);font-weight:600;margin-bottom:4px">STEP 3</div>
+            <div style="font-size:12px;font-weight:600">Defuzzification</div>
+            <div id="fis-step3" style="font-size:11px;color:var(--muted);margin-top:4px">—</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="checkInteraction()">
+        🧠 {{ t('check_btn') }}
+      </button>
+    </div>
+
+    <!-- Result Card -->
+    <div id="result-card" style="display:none" class="card">
+      <div id="result-icon" style="font-size:36px;text-align:center;margin-bottom:1rem"></div>
+      <div id="result-badge" style="text-align:center;margin-bottom:1rem"></div>
+      <div class="score-bar">
+        <div id="result-bar" class="score-fill" style="width:0%"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin:4px 0 1rem">
+        <span>Safe</span><span>Mild</span><span>Dangerous</span>
+      </div>
+      <div id="result-score" style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:1rem"></div>
+      <div id="result-explanation" style="font-size:13px;color:var(--light);background:var(--bg);border-radius:8px;padding:1rem;line-height:1.6"></div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="card">
+    <div class="card-title">Check History</div>
+    <div id="history-list">
+    {% if history %}
+      {% for log in history %}
+      <div style="padding:.75rem 0;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+          <div style="font-size:13px;color:var(--white);font-weight:500">
+            {{ log.med1_name }} + {{ log.med2_name }}
+          </div>
+          <span class="badge badge-{{ log.result }}">
+            {% if log.result == 'safe' %}✓ Safe{% elif log.result == 'mild' %}⚠ Mild{% else %}✕ Danger{% endif %}
+          </span>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">{{ log.checked_at[:16] }}</div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div style="text-align:center;padding:2rem;color:var(--muted);font-size:13px">No checks yet</div>
+    {% endif %}
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+function getLinguistic(score) {
+  if(score <= 3) return 'Low';
+  if(score <= 6) return 'Medium';
+  return 'High';
+}
+
+async function checkInteraction() {
+  const med1 = document.getElementById('med1').value;
+  const med2 = document.getElementById('med2').value;
+  if(!med1 || !med2) { showToast('Please select both medicines','error'); return; }
+  if(med1 === med2) { showToast('Please select two different medicines','error'); return; }
+
+  // Show FIS viz
+  const med1Opt = document.querySelector(`#med1 option[value="${med1}"]`);
+  const med2Opt = document.querySelector(`#med2 option[value="${med2}"]`);
+  const s1 = parseFloat(med1Opt.dataset.score);
+  const s2 = parseFloat(med2Opt.dataset.score);
+
+  document.getElementById('fis-viz').style.display = 'block';
+  document.getElementById('fis-step1').textContent = `${med1Opt.text.split('(')[0].trim()} → ${getLinguistic(s1)}\n${med2Opt.text.split('(')[0].trim()} → ${getLinguistic(s2)}`;
+  document.getElementById('fis-step2').textContent = `IF ${getLinguistic(s1)} AND ${getLinguistic(s2)}`;
+
+  const r = await api('/api/check_interaction', {med1_id: parseInt(med1), med2_id: parseInt(med2)});
+  if(!r.success) { showToast('Check failed','error'); return; }
+
+  document.getElementById('fis-step3').textContent = `Score: ${r.score} → ${r.level.toUpperCase()}`;
+
+  // Show result
+  const rc = document.getElementById('result-card');
+  rc.style.display = 'block';
+  rc.style.borderLeft = `3px solid var(--${r.level === 'safe' ? 'green' : r.level === 'mild' ? 'amber' : 'red'})`;
+
+  const icons = {safe:'✅', mild:'⚠️', dangerous:'🚨'};
+  document.getElementById('result-icon').textContent = icons[r.level];
+
+  const labels = {safe:'{{ t("safe") }}', mild:'{{ t("mild") }}', dangerous:'{{ t("dangerous") }}'};
+  document.getElementById('result-badge').innerHTML = `<span class="badge badge-${r.level}" style="font-size:14px;padding:6px 18px">${labels[r.level]}</span>`;
+
+  const bar = document.getElementById('result-bar');
+  const pct = (r.score / 10 * 100).toFixed(0);
+  bar.className = `score-fill score-${r.level}`;
+  setTimeout(()=>bar.style.width = pct+'%', 100);
+
+  document.getElementById('result-score').textContent = `Fuzzy Risk Score: ${r.score} / 10`;
+  document.getElementById('result-explanation').textContent = r.explanation;
+
+  // Add to history
+  const hist = document.getElementById('history-list');
+  const div = document.createElement('div');
+  div.style.cssText = 'padding:.75rem 0;border-bottom:1px solid var(--border)';
+  div.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+    <div style="font-size:13px;color:var(--white);font-weight:500">${r.med1} + ${r.med2}</div>
+    <span class="badge badge-${r.level}">${r.level === 'safe' ? '✓ Safe' : r.level === 'mild' ? '⚠ Mild' : '✕ Danger'}</span>
+  </div><div style="font-size:11px;color:var(--muted)">Just now</div>`;
+  hist.prepend(div);
+}
+</script>
+{% endblock %}
