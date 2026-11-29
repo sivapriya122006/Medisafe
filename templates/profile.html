@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ t('profile') }}{% endblock %}
+{% block content %}
+
+<div style="display:grid;grid-template-columns:1fr 1.5fr;gap:1.5rem">
+
+  <!-- Profile Card -->
+  <div>
+    <div class="card" style="text-align:center;padding:2rem 1.5rem;margin-bottom:1rem">
+      <div style="width:72px;height:72px;border-radius:50%;background:var(--green-dim);border:2px solid var(--green);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:var(--green);margin:0 auto 1rem">
+        {{ user.name[0]|upper }}
+      </div>
+      <div style="font-size:18px;font-weight:600;margin-bottom:4px">{{ user.name }}</div>
+      <div style="font-size:13px;color:var(--muted)">{{ user.email }}</div>
+      <div style="margin-top:.75rem">
+        <span class="badge" style="background:rgba(16,185,129,.1);color:var(--green);border:1px solid rgba(16,185,129,.2)">
+          👤 {{ user.role|capitalize }}
+        </span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Statistics</div>
+      <div style="display:flex;flex-direction:column;gap:.75rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:.6rem 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:13px;color:var(--muted)">Total Medicines</span>
+          <span style="font-size:15px;font-weight:600;color:var(--blue)">{{ stats.total_medicines }}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:.6rem 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:13px;color:var(--muted)">Times Taken</span>
+          <span style="font-size:15px;font-weight:600;color:var(--green)">{{ stats.total_taken }}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:.6rem 0">
+          <span style="font-size:13px;color:var(--muted)">Interaction Checks</span>
+          <span style="font-size:15px;font-weight:600;color:var(--purple)">{{ stats.total_checks }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Profile -->
+  <div>
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-title">Edit Profile</div>
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input class="form-input" id="p-name" value="{{ user.name }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Age</label>
+        <input class="form-input" id="p-age" type="number" value="{{ user.age }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email (cannot change)</label>
+        <input class="form-input" value="{{ user.email }}" disabled style="opacity:.5">
+      </div>
+      <button class="btn btn-primary" onclick="updateProfile()">Save Changes</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Language Preference</div>
+      <div style="display:flex;gap:.75rem">
+        <a href="/set_lang/en" class="btn {% if lang == 'en' %}btn-primary{% else %}btn-ghost{% endif %}" style="flex:1;justify-content:center">
+          🇬🇧 English
+        </a>
+        <a href="/set_lang/ta" class="btn {% if lang == 'ta' %}btn-primary{% else %}btn-ghost{% endif %}" style="flex:1;justify-content:center">
+          🇮🇳 தமிழ்
+        </a>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:.75rem">
+        Switching language changes all labels, alerts, and drug interaction explanations.
+      </p>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+async function updateProfile() {
+  const r = await api('/api/profile/update', {
+    name: document.getElementById('p-name').value,
+    age: document.getElementById('p-age').value
+  });
+  if(r.success) showToast('Profile updated!');
+  else showToast('Update failed','error');
+}
+</script>
+{% endblock %}
