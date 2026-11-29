@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}{{ t('medicines') }}{% endblock %}
+{% block content %}
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+  <div>
+    <h2 style="font-size:18px;font-weight:600">{{ t('medicines') }}</h2>
+    <p style="font-size:13px;color:var(--muted);margin-top:2px">Manage your daily medicines</p>
+  </div>
+  <button class="btn btn-primary" onclick="openModal()">+ {{ t('add_medicine') }}</button>
+</div>
+
+{% if medicines %}
+<div class="card">
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('name') }}</th>
+        <th>{{ t('dosage') }}</th>
+        <th>{{ t('frequency') }}</th>
+        <th>Time Slot</th>
+        <th>Severity Score</th>
+        <th>Notes</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="med-table">
+    {% for med in medicines %}
+    <tr id="row-{{ med.id }}">
+      <td style="color:var(--white);font-weight:500">{{ med.name }}</td>
+      <td>{{ med.dosage }}</td>
+      <td>{{ med.frequency }}</td>
+      <td>
+        <span class="badge badge-{{ med.time_slot }}">
+          {% if med.time_slot == 'morning' %}🌅 {{ t('time_morning') }}
+          {% elif med.time_slot == 'afternoon' %}☀️ {{ t('time_afternoon') }}
+          {% else %}🌙 {{ t('time_night') }}{% endif %}
+        </span>
+      </td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="score-bar" style="width:80px">
+            <div class="score-fill {% if med.severity_score >= 7 %}score-dangerous{% elif med.severity_score >= 4 %}score-mild{% else %}score-safe{% endif %}"
+              style="width:{{ med.severity_score * 10 }}%"></div>
+          </div>
+          <span style="font-size:12px;color:var(--muted)">{{ med.severity_score }}/10</span>
+        </div>
+      </td>
+      <td style="color:var(--muted);font-size:12px">{{ med.notes or '—' }}</td>
+      <td>
+        <button class="btn btn-danger" style="padding:4px 12px;font-size:11px" onclick="deleteMed({{ med.id }})">✕ Remove</button>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:3rem">
+  <div style="font-size:48px;margin-bottom:1rem">💊</div>
+  <h3 style="font-size:16px;margin-bottom:.5rem">No medicines added yet</h3>
+  <p style="color:var(--muted);font-size:13px;margin-bottom:1.5rem">Add your daily medicines to get started</p>
+  <button class="btn btn-primary" onclick="openModal()">+ Add First Medicine</button>
+</div>
+{% endif %}
+
+<!-- Add Medicine Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">💊 {{ t('add_medicine') }}</div>
+    <div class="form-group">
+      <label class="form-label">{{ t('name') }} *</label>
+      <input class="form-input" id="m-name" placeholder="e.g. Metformin" list="med-suggestions">
+      <datalist id="med-suggestions">
+        <option value="Metformin"><option value="Aspirin"><option value="Amlodipine">
+        <option value="Atorvastatin"><option value="Warfarin"><option value="Lisinopril">
+        <option value="Omeprazole"><option value="Paracetamol"><option value="Ibuprofen">
+        <option value="Amoxicillin"><option value="Azithromycin"><option value="Metoprolol">
+        <option value="Losartan"><option value="Glipizide"><option value="Levothyroxine">
+      </datalist>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">{{ t('dosage') }} *</label>
+        <input class="form-input" id="m-dosage" placeholder="e.g. 500mg">
+      </div>
+      <div class="form-group">
+        <label class="form-label">{{ t('frequency') }} *</label>
+        <select class="form-select" id="m-frequency">
+          <option value="Once daily">Once daily</option>
+          <option value="Twice daily">Twice daily</option>
+          <option value="Thrice daily">Thrice daily</option>
+          <option value="As needed">As needed</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Time Slot *</label>
+        <select class="form-select" id="m-slot">
+          <option value="morning">🌅 Morning</option>
+          <option value="afternoon">☀️ Afternoon</option>
+          <option value="night">🌙 Night</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Severity Score (1-10) *</label>
+        <input class="form-input" id="m-severity" type="number" min="1" max="10" value="5" placeholder="1-10">
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">Higher = stronger medicine. Used for interaction check.</div>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Start Date</label>
+        <input class="form-input" id="m-start" type="date">
+      </div>
+      <div class="form-group">
+        <label class="form-label">End Date (optional)</label>
+        <input class="form-input" id="m-end" type="date">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes (optional)</label>
+      <input class="form-input" id="m-notes" placeholder="e.g. Take after food">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="addMedicine()">Add Medicine</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+// Set today as default start date
+document.getElementById('m-start').valueAsDate = new Date();
+
+function openModal(){ document.getElementById('modal').classList.add('open'); }
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+
+async function addMedicine() {
+  const name = document.getElementById('m-name').value.trim();
+  const dosage = document.getElementById('m-dosage').value.trim();
+  if(!name || !dosage) { showToast('Please fill required fields','error'); return; }
+  const data = {
+    name, dosage,
+    frequency: document.getElementById('m-frequency').value,
+    time_slot: document.getElementById('m-slot').value,
+    severity_score: parseFloat(document.getElementById('m-severity').value)||5,
+    start_date: document.getElementById('m-start').value,
+    end_date: document.getElementById('m-end').value,
+    notes: document.getElementById('m-notes').value,
+  };
+  const r = await api('/api/medicines/add', data);
+  if(r.success) { showToast('Medicine added!'); setTimeout(()=>location.reload(),800); }
+  else showToast('Failed to add medicine','error');
+}
+
+async function deleteMed(id) {
+  if(!confirm('Remove this medicine?')) return;
+  const r = await api('/api/medicines/delete/'+id, {});
+  if(r.success) {
+    document.getElementById('row-'+id).remove();
+    showToast('Medicine removed');
+  }
+}
+
+document.getElementById('modal').addEventListener('click', function(e){
+  if(e.target === this) closeModal();
+});
+</script>
+{% endblock %}
